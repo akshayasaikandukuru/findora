@@ -1,0 +1,167 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidTimestampValue(val) {
+      return val is timestamp || isNonEmptyString(val, 10, 40);
+    }
+
+    function isValidAiAttributes(attrs) {
+      return attrs is map
+        && attrs.keys().hasOnly([
+          'itemType',
+          'brand',
+          'primaryColor',
+          'secondaryColor',
+          'distinctiveFeatures',
+          'analysisSource'
+        ])
+        && (!('itemType' in attrs) || (attrs.itemType is string && attrs.itemType.size() <= 60))
+        && (!('brand' in attrs) || (attrs.brand is string && attrs.brand.size() <= 50))
+        && (!('primaryColor' in attrs) || (attrs.primaryColor is string && attrs.primaryColor.size() <= 40))
+        && (!('secondaryColor' in attrs) || (attrs.secondaryColor is string && attrs.secondaryColor.size() <= 40))
+        && (!('distinctiveFeatures' in attrs) || (attrs.distinctiveFeatures is list && attrs.distinctiveFeatures.size() <= 5))
+        && (!('analysisSource' in attrs) || attrs.analysisSource in ['gemini', 'fallback']);
+    }
+
+    function isValidPublicReport(data) {
+      return data.keys().hasAll([
+          'reportType',
+          'title',
+          'category',
+          'color',
+          'brand',
+          'publicDescription',
+          'location',
+          'occurredAt',
+          'status',
+          'creatorUid',
+          'createdAt',
+          'updatedAt',
+          'hasPhoto'
+        ])
+        && data.keys().hasOnly([
+          'reportType',
+          'title',
+          'category',
+          'color',
+          'brand',
+          'publicDescription',
+          'location',
+          'occurredAt',
+          'status',
+          'creatorUid',
+          'createdAt',
+          'updatedAt',
+          'hasPhoto',
+          'aiAttributes'
+        ])
+        && !data.keys().hasAny([
+          'contactInfo',
+          'hiddenDetails',
+          'privateClues',
+          'ownerUid'
+        ])
+        && data.reportType in ['LOST', 'FOUND']
+        && data.status in ['LOST', 'FOUND', 'RECOVERED']
+        && isNonEmptyString(data.title, 3, 80)
+        && isNonEmptyString(data.category, 2, 50)
+        && isNonEmptyString(data.color, 2, 40)
+        && data.brand is string && data.brand.size() <= 50
+        && isNonEmptyString(data.publicDescription, 10, 500)
+        && isNonEmptyString(data.location, 2, 100)
+        && isNonEmptyString(data.occurredAt, 10, 40)
+        && isNonEmptyString(data.creatorUid, 1, 128)
+        && isValidTimestampValue(data.createdAt)
+        && isValidTimestampValue(data.updatedAt)
+        && data.hasPhoto is bool
+        && (!('aiAttributes' in data) || isValidAiAttributes(data.aiAttributes));
+    }
+
+    function isValidPrivateReport(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'contactInfo',
+          'hiddenDetails',
+          'privateClues',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'contactInfo',
+          'hiddenDetails',
+          'privateClues',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerUid, 1, 128)
+        && isNonEmptyString(data.contactInfo, 5, 120)
+        && isNonEmptyString(data.hiddenDetails, 5, 500)
+        && data.privateClues is string && data.privateClues.size() <= 300
+        && isValidTimestampValue(data.createdAt)
+        && isValidTimestampValue(data.updatedAt);
+    }
+
+    // Public reports: readable by signed-in non-anonymous users; writable only by creator.
+    match /publicReports/{reportId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.resource.data.creatorUid == request.auth.uid
+        && request.resource.data.status == request.resource.data.reportType
+        && isValidPublicReport(request.resource.data);
+
+      allow update: if isSignedIn()
+        && resource.data.creatorUid == request.auth.uid
+        && request.resource.data.creatorUid == resource.data.creatorUid
+        && request.resource.data.reportType == resource.data.reportType
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          request.resource.data.status == 'RECOVERED'
+          || request.resource.data.status == resource.data.reportType
+        )
+        && isValidPublicReport(request.resource.data);
+
+      allow delete: if isSignedIn()
+        && resource.data.creatorUid == request.auth.uid;
+    }
+
+    // Private reports: strictly owner-only single-document reads and writes.
+    // Listing privateReports is disabled so users cannot enumerate other users' documents.
+    match /privateReports/{reportId} {
+      allow get: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && isValidPrivateReport(request.resource.data);
+
+      allow update: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && isValidPrivateReport(request.resource.data);
+
+      allow delete: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Default deny for all other collections and documents.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

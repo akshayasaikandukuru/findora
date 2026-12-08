@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+functions/node_modules/
+
+# Build & bundle outputs
+dist/
+build/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Firebase local cache & debug logs
+.firebase/
+.firebaserc
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Test coverage
+coverage/
+
+# Local uploads & temporary images
+uploads/
+local-uploads/
+tmp/
+temp/
+temp-images/
+*.tmp
+*.temp
+
+# Operating-system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor & tool caches
+.vscode/
+.idea/
+*.swp
+*.swo
+.cache/
+.eslintcache
+*.log

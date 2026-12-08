@@ -1,0 +1,16 @@
+{
+  "name": "findora",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Findora — AI-powered Campus Lost & Found Detective platform",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

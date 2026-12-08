@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Findora — Campus Lost &amp; Found Detective</title>
+  <link rel="stylesheet" href="./src/styles/variables.css">
+  <link rel="stylesheet" href="./src/styles/global.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand__logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </span>
+        <div>
+          <h1 class="brand__title">Findora</h1>
+          <p class="brand__tagline">Campus Lost &amp; Found Detective</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span id="connection-pill" class="connection-pill" role="status" aria-live="polite">
+          Connecting...
+        </span>
+        <span id="auth-user-label" class="connection-pill" hidden></span>
+        <button id="btn-open-auth" type="button" class="btn btn--secondary btn--sm" hidden>
+          Sign In
+        </button>
+        <button id="btn-sign-out" type="button" class="btn btn--secondary btn--sm" hidden>
+          Sign Out
+        </button>
+        <button id="btn-report-lost" type="button" class="btn btn--primary">
+          Report Lost Item
+        </button>
+        <button id="btn-report-found" type="button" class="btn btn--teal">
+          Report Found Item
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <section class="banner-stack" aria-label="System notices">
+      <div id="demo-banner" class="banner banner--demo" role="status" hidden>
+        <span>
+          <strong>Demo Mode Active:</strong> Firebase Web App configuration is not set yet.
+          Reports are stored locally in your browser (<code>localStorage</code>) and are not saved to Firebase.
+        </span>
+      </div>
+
+      <div id="local-photo-banner" class="banner banner--info">
+        <span>
+          <strong>Device-Local Photos (Spark Plan):</strong> Uploaded photos are compressed on your device and saved in browser IndexedDB. On other devices, a clean placeholder explains that the photo is available only on the creator's device.
+        </span>
+      </div>
+
+      <div id="status-banner" class="banner" role="status" aria-live="polite" hidden>
+        <span id="status-banner-text"></span>
+        <button id="retry-connection-btn" type="button" class="btn btn--secondary btn--sm" hidden>
+          Retry Connection
+        </button>
+      </div>
+    </section>
+
+    <section class="summary-grid" aria-label="Report summary counters">
+      <article class="summary-card summary-card--lost">
+        <p class="summary-card__label">Lost Items</p>
+        <p id="count-lost" class="summary-card__value">0</p>
+      </article>
+      <article class="summary-card summary-card--found">
+        <p class="summary-card__label">Found Items</p>
+        <p id="count-found" class="summary-card__value">0</p>
+      </article>
+      <article class="summary-card summary-card--recovered">
+        <p class="summary-card__label">Recovered Items</p>
+        <p id="count-recovered" class="summary-card__value">0</p>
+      </article>
+    </section>
+
+    <section class="toolbar" aria-label="Search and filter reports">
+      <div class="field-group">
+        <label for="search-input">Search by item name or description</label>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="e.g. blue backpack, keys, Sony headphones, library..."
+          autocomplete="off"
+        >
+      </div>
+
+      <div class="field-group">
+        <label for="filter-type">Report Type / Status</label>
+        <select id="filter-type">
+          <option value="ALL">All Reports</option>
+          <option value="LOST">Lost Items</option>
+          <option value="FOUND">Found Items</option>
+          <option value="RECOVERED">Recovered Items</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label for="filter-category">Category</label>
+        <select id="filter-category">
+          <option value="ALL">All Categories</option>
+        </select>
+      </div>
+
+      <button id="clear-filters-btn" type="button" class="btn btn--secondary">
+        Clear Filters
+      </button>
+    </section>
+
+    <section aria-labelledby="reports-heading">
+      <div class="section-header">
+        <h2 id="reports-heading">Recent Campus Reports</h2>
+        <p id="results-count" class="results-count" aria-live="polite">Loading reports...</p>
+      </div>
+
+      <div id="reports-container" class="reports-grid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      Findora — AI-Powered Campus Lost &amp; Found Detective (Firebase Spark: Auth + Cloud Firestore + Gemini AI + Device-Local Photos).
+    </div>
+  </footer>
+
+  <!-- Report Creation Modal -->
+  <dialog id="report-dialog" class="modal" aria-labelledby="report-dialog-title">
+    <div class="modal__header">
+      <div>
+        <h2 id="report-dialog-title" class="modal__title">Submit Lost or Found Report</h2>
+        <p class="helper-text">Public fields help campus users spot matches. Private fields stay restricted.</p>
+      </div>
+      <button id="close-report-dialog-btn" type="button" class="btn btn--ghost btn--icon" aria-label="Close report form">
+        ✕
+      </button>
+    </div>
+
+    <form id="report-form" class="modal__body" novalidate>
+      <p id="form-error-alert" class="banner banner--error" role="alert" hidden></p>
+
+      <fieldset class="radio-group">
+        <legend>Report Type *</legend>
+        <label class="radio-option">
+          <input type="radio" name="reportType" value="LOST" checked>
+          <span>Lost Item</span>
+        </label>
+        <label class="radio-option">
+          <input type="radio" name="reportType" value="FOUND">
+          <span>Found Item</span>
+        </label>
+      </fieldset>
+      <p class="inline-error" data-error-for="reportType"></p>
+
+      <div class="form-grid">
+        <div class="field-group">
+          <label for="report-title">Item Name *</label>
+          <input id="report-title" name="title" type="text" maxlength="80" required placeholder="e.g. Matte Black Water Bottle">
+          <p class="inline-error" data-error-for="title"></p>
+        </div>
+
+        <div class="field-group">
+          <label for="report-category">Category *</label>
+          <select id="report-category" name="category" required></select>
+          <p class="inline-error" data-error-for="category"></p>
+        </div>
+
+        <div class="field-group">
+          <label for="report-color">Colour *</label>
+          <input id="report-color" name="color" type="text" maxlength="40" required placeholder="e.g. Navy Blue">
+          <p class="inline-error" data-error-for="color"></p>
+        </div>
+
+        <div class="field-group">
+          <label for="report-brand">Brand (optional)</label>
+          <input id="report-brand" name="brand" type="text" maxlength="50" placeholder="e.g. Hydro Flask, Apple">
+          <p class="inline-error" data-error-for="brand"></p>
+        </div>
+
+        <div class="field-group">
+          <label for="report-location">Approximate Location *</label>
+          <input id="report-location" name="location" type="text" maxlength="100" required placeholder="e.g. Main Library 2nd Floor">
+          <p class="inline-error" data-error-for="location"></p>
+        </div>
+
+        <div class="field-group">
+          <label for="report-occurred-at">Date &amp; Time *</label>
+          <input id="report-occurred-at" name="occurredAt" type="datetime-local" required>
+          <p class="inline-error" data-error-for="occurredAt"></p>
+        </div>
+
+        <div class="field-group form-grid--full">
+          <label for="report-public-description">Public Description *</label>
+          <textarea
+            id="report-public-description"
+            name="publicDescription"
+            rows="3"
+            maxlength="500"
+            required
+            placeholder="Describe general appearance without revealing secret proof or personal phone/email..."
+          ></textarea>
+          <p class="helper-text">Visible to all authenticated users. Do not put phone numbers or hidden verification clues here.</p>
+          <p class="inline-error" data-error-for="publicDescription"></p>
+        </div>
+
+        <div class="field-group form-grid--full">
+          <label for="report-photo">Item Photograph (optional)</label>
+          <input id="report-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp">
+          <p id="photo-feedback" class="helper-text">
+            Accepted: JPEG, PNG, WebP. Automatically resized and compressed below 2 MB. Stored locally on this device.
+          </p>
+          <div id="photo-preview-wrap" hidden></div>
+          <div>
+            <button id="remove-photo-btn" type="button" class="btn btn--secondary btn--sm" hidden>
+              Remove Selected Photo
+            </button>
+          </div>
+        </div>
+
+        <section class="ai-assistant-box form-grid--full" aria-labelledby="ai-assistant-heading">
+          <div class="ai-assistant-box__header">
+            <div>
+              <h3 id="ai-assistant-heading" class="ai-assistant-box__title">AI Intake Assistant (Optional)</h3>
+              <p class="helper-text">Suggests a category, public description draft, and identifying attributes from your notes or photo.</p>
+            </div>
+            <button id="ai-analyze-btn" type="button" class="btn btn--secondary btn--sm">
+              Analyze &amp; Suggest Details
+            </button>
+          </div>
+          <p id="ai-intake-status" class="helper-text" role="status" aria-live="polite"></p>
+          <div id="ai-intake-results" class="ai-assistant-results" hidden></div>
+        </section>
+      </div>
+
+      <fieldset class="fieldset-private">
+        <legend>Private Details (Never Shown on Public Cards)</legend>
+
+        <div class="field-group">
+          <label for="report-hidden-details">Private Identifying Details *</label>
+          <textarea
+            id="report-hidden-details"
+            name="hiddenDetails"
+            rows="2"
+            maxlength="500"
+            required
+            placeholder="e.g. Engraved initials 'AK', cracked bottom corner, lock-screen photo..."
+          ></textarea>
+          <p class="inline-error" data-error-for="hiddenDetails"></p>
+        </div>
+
+        <div class="field-group">
+          <label for="report-private-clues">Private Verification Clue (optional)</label>
+          <input
+            id="report-private-clues"
+            name="privateClues"
+            type="text"
+            maxlength="300"
+            placeholder="e.g. Specific sticker inside pouch or exact keychain count"
+          >
+          <p class="inline-error" data-error-for="privateClues"></p>
+        </div>
+
+        <div class="field-group">
+          <label for="report-contact-info">Contact Information *</label>
+          <input
+            id="report-contact-info"
+            name="contactInfo"
+            type="text"
+            maxlength="120"
+            required
+            placeholder="e.g. student@campus.edu or campus desk extension"
+          >
+          <p class="inline-error" data-error-for="contactInfo"></p>
+        </div>
+      </fieldset>
+
+      <div class="modal__actions">
+        <button id="cancel-report-btn" type="button" class="btn btn--secondary">Cancel</button>
+        <button id="submit-report-btn" type="submit" class="btn btn--primary">Submit Report</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Report Detail Modal -->
+  <dialog id="detail-dialog" class="modal" aria-labelledby="detail-dialog-title">
+    <div id="detail-dialog-content"></div>
+  </dialog>
+
+  <!-- Authentication Modal -->
+  <dialog id="auth-dialog" class="modal modal--sm" aria-labelledby="auth-dialog-title">
+    <div class="modal__header">
+      <div>
+        <h2 id="auth-dialog-title" class="modal__title">Sign In to Findora</h2>
+        <p id="auth-dialog-subtitle" class="helper-text">Sign in with your account to view and manage campus reports.</p>
+      </div>
+      <button id="close-auth-dialog-btn" type="button" class="btn btn--ghost btn--icon" aria-label="Close sign-in dialog">
+        ✕
+      </button>
+    </div>
+
+    <div class="modal__body">
+      <div class="auth-tabs" role="group" aria-label="Authentication mode">
+        <button id="auth-mode-login" type="button" class="btn btn--primary btn--sm" aria-pressed="true">
+          Sign In
+        </button>
+        <button id="auth-mode-register" type="button" class="btn btn--secondary btn--sm" aria-pressed="false">
+          Create Account
+        </button>
+      </div>
+
+      <!-- Temporarily hidden until Authorized domains are configured in Firebase Console:
+      <button id="btn-google-signin" type="button" class="btn btn--secondary auth-google-btn">
+        Continue with Google
+      </button>
+
+      <div class="auth-divider" role="separator">
+        <span>or use email and password</span>
+      </div>
+      -->
+
+      <form id="auth-form" class="auth-form" novalidate>
+        <p id="auth-error-alert" class="banner banner--error" role="alert" hidden></p>
+
+        <div id="auth-name-group" class="field-group" hidden>
+          <label for="auth-display-name">Display Name (optional)</label>
+          <input id="auth-display-name" name="displayName" type="text" maxlength="60" autocomplete="name" placeholder="e.g. Alex Kim">
+        </div>
+
+        <div class="field-group">
+          <label for="auth-email">Email Address *</label>
+          <input id="auth-email" name="email" type="email" required autocomplete="email" placeholder="student@campus.edu">
+        </div>
+
+        <div class="field-group">
+          <label for="auth-password">Password *</label>
+          <input id="auth-password" name="password" type="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters">
+        </div>
+
+        <div class="modal__actions">
+          <button id="cancel-auth-btn" type="button" class="btn btn--secondary">Cancel</button>
+          <button id="auth-submit-btn" type="submit" class="btn btn--primary">Sign In</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

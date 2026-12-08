@@ -1,0 +1,16 @@
+{
+  "name": "findora-functions",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Findora Firebase Cloud Functions backend",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

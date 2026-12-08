@@ -1,0 +1,13 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // TODO: Replace default-deny with least-privilege upload rules in a later milestone:
+    // - Enforce authenticated user scope
+    // - Restrict contentType to image/jpeg, image/png, image/webp
+    // - Enforce maximum size < 2 MB
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
