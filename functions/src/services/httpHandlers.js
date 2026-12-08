@@ -1,5 +1,5 @@
 /**
- * @fileoverview Shared HTTP request handlers for both local `server.js` and
+ * @fileoverview Shared HTTP request handlers for both local `scripts/localServer.js` and
  * Vercel Serverless Functions (`api/health.js`, `api/ai/analyze.js`).
  *
  * Supports both pre-parsed `req.body` (Vercel Node.js runtime) and raw
@@ -40,8 +40,19 @@ export function sendJson(res, statusCode, payload) {
  * @returns {Promise<object>}
  */
 export async function readJsonBody(req) {
-  if (req && req.body !== undefined && req.body !== null) {
-    let parsed = req.body;
+  let preParsedBody;
+  if (req) {
+    try {
+      preParsedBody = req.body;
+    } catch {
+      const err = new Error('Invalid JSON request body.');
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  if (preParsedBody !== undefined && preParsedBody !== null) {
+    let parsed = preParsedBody;
 
     if (Buffer.isBuffer(parsed)) {
       if (parsed.length > MAX_REQUEST_BYTES) {

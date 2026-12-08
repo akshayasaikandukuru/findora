@@ -8,11 +8,11 @@
   },
   "routes": [
     {
-      "src": "^/(?:functions|tests|docs|\\.agents)(?:/.*)?$",
+      "src": "^/(?:scripts|functions|tests|docs|\\.agents)(?:/.*)?$",
       "status": 403
     },
     {
-      "src": "^/(?:server\\.js|package\\.json|firebase\\.json|firestore\\.rules|storage\\.rules|vercel\\.json|\\.firebaserc\\.example|\\.env\\.example|AGENTS\\.md|ARCHITECTURE\\.md)$",
+      "src": "^/(?:package\\.json|firebase\\.json|firestore\\.rules|storage\\.rules|vercel\\.json|\\.firebaserc\\.example|\\.env\\.example|\\.env|\\.gitignore|\\.vercelignore|AGENTS\\.md|ARCHITECTURE\\.md|README\\.md)$",
       "status": 403
     },
     {

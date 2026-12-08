@@ -18,7 +18,7 @@ Findora is a privacy-first campus Lost & Found web application built on the **Fi
 ## Technologies Used
 
 - **Frontend**: Vanilla HTML5, CSS3, Modular ES6 JavaScript (zero frameworks)
-- **Backend**: Zero-dependency Node.js HTTP & AI bridge (`server.js` + `functions/src/`)
+- **Backend**: Zero-dependency Node.js HTTP & AI bridge (`scripts/localServer.js` + `api/` Vercel Serverless Functions + `functions/src/`)
 - **AI**: Google Gemini Flash REST API (`GEMINI_MODEL`, server-side only)
 - **Firebase (Spark Plan)**: Firebase Authentication, Cloud Firestore, `firestore.rules`
 - **Testing**: Node.js native test runner (`node --test`)

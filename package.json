@@ -5,7 +5,7 @@
   "description": "Findora — AI-powered Campus Lost & Found Detective platform",
   "type": "module",
   "scripts": {
-    "start": "node server.js",
+    "start": "node scripts/localServer.js",
     "test": "node --test"
   },
   "engines": {

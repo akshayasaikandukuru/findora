@@ -1,5 +1,5 @@
-# Exclude local dev server entrypoint so Vercel serves static CDN + api/* functions
-server.js
+# Exclude local dev server scripts so Vercel serves static CDN + api/* functions
+scripts/
 
 # Exclude local secrets, git metadata, tests, docs, and non-Vercel workspace configs
 .env

@@ -14,12 +14,12 @@ import {
   isGeminiConfigured,
   loadLocalEnv,
   resolveGeminiModel,
-} from './functions/src/services/geminiService.js';
+} from '../functions/src/services/geminiService.js';
 import {
   handleAnalyzeRequest,
   handleHealthRequest,
   sendJson,
-} from './functions/src/services/httpHandlers.js';
+} from '../functions/src/services/httpHandlers.js';
 
 const MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',

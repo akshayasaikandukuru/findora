@@ -6,7 +6,7 @@ import {
   prepareMatchCandidates,
   runIntakeAnalysis,
 } from '../../functions/src/agentOrchestrator.js';
-import { createRequestHandler, resolveStaticPath } from '../../server.js';
+import { createRequestHandler, resolveStaticPath } from '../../scripts/localServer.js';
 
 test('agentOrchestrator runs intake and matching preparation with audit logs', async () => {
   const auditLog = [];

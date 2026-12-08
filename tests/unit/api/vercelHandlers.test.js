@@ -154,9 +154,29 @@ test('handleAnalyzeRequest rejects non-POST methods and oversized pre-parsed Ver
   assert.equal(largeRes.statusCode, 413);
   assert.equal(largeRes.headers.Connection, 'close');
   assert.equal(largeRes.json().ok, false);
+
+  const getterErrReq = {
+    method: 'POST',
+    get body() {
+      throw new Error('Malformed JSON in Vercel getter');
+    },
+  };
+  const malformedRes = createMockResponse();
+  await handleAnalyzeRequest(getterErrReq, malformedRes, { logger: null });
+  assert.equal(malformedRes.statusCode, 400);
+  assert.equal(malformedRes.json().ok, false);
 });
 
-test('vercel.json and .vercelignore enforce Vercel deployment routing and exclude server.js safely', async () => {
+test('vercel.json, .vercelignore, and absence of root server.js prevent Vercel entrypoint hijacking', async () => {
+  let rootServerExists = true;
+  try {
+    await fs.access(path.join(ROOT_DIR, 'server.js'));
+  } catch {
+    rootServerExists = false;
+  }
+  assert.equal(rootServerExists, false, 'Root server.js must not exist so Vercel serves static CDN + api/*');
+  await fs.access(path.join(ROOT_DIR, 'scripts', 'localServer.js'));
+
   const vercelJson = JSON.parse(
     await fs.readFile(path.join(ROOT_DIR, 'vercel.json'), 'utf8'),
   );
@@ -168,12 +188,15 @@ test('vercel.json and .vercelignore enforce Vercel deployment routing and exclud
     .map((route) => new RegExp(route.src));
 
   const mustBlock = [
+    '/scripts/localServer.js',
     '/functions/src/services/geminiService.js',
     '/tests/unit/api/vercelHandlers.test.js',
-    '/server.js',
     '/package.json',
     '/firestore.rules',
     '/AGENTS.md',
+    '/README.md',
+    '/.env',
+    '/.gitignore',
   ];
   for (const target of mustBlock) {
     assert.ok(
@@ -206,7 +229,7 @@ test('vercel.json and .vercelignore enforce Vercel deployment routing and exclud
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'));
 
-  assert.ok(ignoreLines.includes('server.js'));
+  assert.ok(ignoreLines.includes('scripts/'));
   assert.ok(ignoreLines.includes('.env'));
   assert.ok(ignoreLines.includes('tests/'));
   assert.ok(!ignoreLines.includes('functions/'));
