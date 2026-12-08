@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "functions": {
+    "api/ai/analyze.js": {
+      "maxDuration": 30
+    }
+  },
+  "routes": [
+    {
+      "src": "^/(?:functions|tests|docs|\\.agents)(?:/.*)?$",
+      "status": 403
+    },
+    {
+      "src": "^/(?:server\\.js|package\\.json|firebase\\.json|firestore\\.rules|storage\\.rules|vercel\\.json|\\.firebaserc\\.example|\\.env\\.example|AGENTS\\.md|ARCHITECTURE\\.md)$",
+      "status": 403
+    },
+    {
+      "handle": "filesystem"
+    }
+  ]
+}

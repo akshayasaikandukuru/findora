@@ -1,0 +1,26 @@
+# Exclude local dev server entrypoint so Vercel serves static CDN + api/* functions
+server.js
+
+# Exclude local secrets, git metadata, tests, docs, and non-Vercel workspace configs
+.env
+.env.*
+!.env.example
+.git/
+node_modules/
+dist/
+build/
+coverage/
+uploads/
+tmp/
+tests/
+docs/
+.agents/
+.firebase/
+.firebaserc
+.firebaserc.example
+firebase.json
+firestore.rules
+storage.rules
+AGENTS.md
+ARCHITECTURE.md
+New folder/

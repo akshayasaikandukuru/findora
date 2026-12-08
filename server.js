@@ -2,23 +2,24 @@
  * @fileoverview Zero-dependency local development & AI API bridge server.
  *
  * Serves Findora's static frontend (`index.html`, `src/`) and exposes trusted
- * local endpoints (`/api/health`, `/api/ai/analyze`) that execute server-side
- * Gemini calls using environment variables from `.env` without ever exposing
- * `GEMINI_API_KEY` to browser code or requiring Blaze Cloud Functions.
+ * local endpoints (`/api/health`, `/api/ai/analyze`) using the exact same
+ * shared HTTP handlers deployed to Vercel (`api/health.js`, `api/ai/analyze.js`).
  */
 
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, normalize, resolve } from 'node:path';
 
-import { runIntakeAnalysis } from './functions/src/agentOrchestrator.js';
 import {
   isGeminiConfigured,
   loadLocalEnv,
   resolveGeminiModel,
 } from './functions/src/services/geminiService.js';
-
-const MAX_REQUEST_BYTES = 3 * 1024 * 1024; // 3 MB limit for JSON + compressed base64 image
+import {
+  handleAnalyzeRequest,
+  handleHealthRequest,
+  sendJson,
+} from './functions/src/services/httpHandlers.js';
 
 const MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -32,72 +33,6 @@ const MIME_TYPES = Object.freeze({
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
 });
-
-function sendJson(res, statusCode, payload) {
-  const body = JSON.stringify(payload);
-  const headers = {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-  };
-  if (statusCode === 413) {
-    headers.Connection = 'close';
-  }
-  res.writeHead(statusCode, headers);
-  res.end(body);
-}
-
-/**
- * Reads and parses a JSON request body with strict byte-size enforcement.
- * @param {http.IncomingMessage} req
- * @returns {Promise<object>}
- */
-function readJsonBody(req) {
-  return new Promise((resolveBody, rejectBody) => {
-    const chunks = [];
-    let totalBytes = 0;
-    let tooLarge = false;
-
-    req.on('data', (chunk) => {
-      if (tooLarge) return;
-      totalBytes += chunk.length;
-      if (totalBytes > MAX_REQUEST_BYTES) {
-        tooLarge = true;
-        chunks.length = 0;
-        req.resume();
-        const err = new Error('Request payload exceeds the 3 MB limit.');
-        err.statusCode = 413;
-        rejectBody(err);
-        return;
-      }
-      chunks.push(chunk);
-    });
-
-    req.on('end', () => {
-      if (tooLarge) return;
-      try {
-        const raw = Buffer.concat(chunks).toString('utf8');
-        const parsed = raw ? JSON.parse(raw) : {};
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          const err = new Error('Request body must be a JSON object.');
-          err.statusCode = 400;
-          rejectBody(err);
-          return;
-        }
-        resolveBody(parsed);
-      } catch {
-        const err = new Error('Invalid JSON request body.');
-        err.statusCode = 400;
-        rejectBody(err);
-      }
-    });
-
-    req.on('error', (err) => {
-      if (!tooLarge) {
-        rejectBody(err);
-      }
-    });
-  });
-}
 
 /**
  * Resolves a safe static asset path strictly restricted to `index.html` and `src/`.
@@ -126,61 +61,25 @@ export function resolveStaticPath(rootDir, urlPath) {
 
 /**
  * Creates the HTTP request handler (exported for unit/integration testing).
- * @param {{ rootDir?: string, intakeRunner?: Function }} [options]
+ * @param {{ rootDir?: string, intakeRunner?: Function, logger?: object }} [options]
  * @returns {http.RequestListener}
  */
 export function createRequestHandler(options = {}) {
   const rootDir = options.rootDir || process.cwd();
-  const intakeRunner = options.intakeRunner || runIntakeAnalysis;
+  const intakeRunner = options.intakeRunner;
   const logger = options.logger || console;
 
   return async (req, res) => {
     const method = req.method || 'GET';
     const urlPath = (req.url || '/').split('?')[0];
 
-    if (method === 'GET' && urlPath === '/api/health') {
-      sendJson(res, 200, {
-        ok: true,
-        geminiConfigured: isGeminiConfigured(),
-        model: resolveGeminiModel(),
-      });
+    if (urlPath === '/api/health') {
+      handleHealthRequest(req, res);
       return;
     }
 
-    if (method === 'POST' && urlPath === '/api/ai/analyze') {
-      const startedAt = Date.now();
-      try {
-        const body = await readJsonBody(req);
-        logger?.info?.('[Findora API] POST /api/ai/analyze received', {
-          reportType: body.reportType === 'FOUND' ? 'FOUND' : 'LOST',
-          hasImage: Boolean(body.imageBase64),
-          titleLength: typeof body.title === 'string' ? body.title.trim().length : 0,
-          descriptionLength:
-            typeof body.publicDescription === 'string'
-              ? body.publicDescription.trim().length
-              : 0,
-        });
-
-        const { analysis } = await intakeRunner(body, { logger });
-        logger?.info?.('[Findora API] POST /api/ai/analyze completed', {
-          aiSource: analysis.aiSource,
-          modelUsed: analysis.modelUsed || null,
-          suggestedCategory: analysis.suggestedCategory,
-          fallbackReason: analysis.fallbackReason || null,
-          durationMs: Date.now() - startedAt,
-        });
-        sendJson(res, 200, { ok: true, analysis });
-      } catch (err) {
-        const statusCode = err?.statusCode || 400;
-        logger?.warn?.('[Findora API] POST /api/ai/analyze failed', {
-          statusCode,
-          error: err?.message || 'Unable to analyze item intake.',
-        });
-        sendJson(res, statusCode, {
-          ok: false,
-          error: err?.message || 'Unable to analyze item intake.',
-        });
-      }
+    if (urlPath === '/api/ai/analyze') {
+      await handleAnalyzeRequest(req, res, { intakeRunner, logger });
       return;
     }
 
@@ -224,7 +123,9 @@ export function createRequestHandler(options = {}) {
 
 // Start server only when executed directly as main entrypoint
 const isMainModule =
-  process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  process.argv[1] &&
+  resolve(process.argv[1]) ===
+    resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 
 if (isMainModule) {
   loadLocalEnv();
